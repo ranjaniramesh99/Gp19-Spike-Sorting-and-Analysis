@@ -102,7 +102,8 @@ if e > 0
     nbS = find(hypot(xs - xs(home), ys - ys(home)) <= P.mergeUm);
     [~, so] = sort(ys(nbS)); nbS = nbS(so);
     wv = te + (-halfW:halfW); tms = (wv - te) / FS * 1000;
-    gap = 4 * max(sig(nbS));
+    Xw = double(D.X(nbS, wv));
+    gap = max(4 * max(sig(nbS)), 1.2 * max(-min(Xw, [], 2)));   % room for the largest spike
     for k = 1:numel(nbS)
         s = nbS(k); off = -k * gap;
         plot(tms, double(D.X(s, wv)) + off, 'k');
@@ -182,28 +183,34 @@ if ~isempty(S.siteInfo)
     save_figure(fig, fullfile(outDir, 'step3_pca_site.png'), O);
 end
 
-% ---------- 8-9. Unit footprints and ISIs ----------
-U = S.units; nU = min(numel(U), 25);
-if nU > 0
+% ---------- 8-9. Unit footprints and ISIs (pages of 25 units, ordered by depth) ----------
+U = S.units; nAll = numel(U); perPage = 25;
+nPages = ceil(nAll / perPage);
+for pg = 1:nPages
+    ids = (pg - 1) * perPage + 1:min(nAll, pg * perPage);
+    nU = numel(ids);
     cols = lines(nU); nc = ceil(sqrt(nU)); nrw = ceil(nU / nc);
+    if nPages > 1, sfx = sprintf('_%d', pg); else, sfx = ''; end
     fig = figure('Visible', 'off', 'Color', 'w', 'Position', [50 50 1300 1000]);
-    for u = 1:nU
-        subplot(nrw, nc, u);
-        footprint(U(u).tmpl, xs, ys, U(u).home, 50, cols(u, :));
+    for q = 1:nU
+        u = ids(q);
+        subplot(nrw, nc, q);
+        footprint(U(u).tmpl, xs, ys, U(u).home, 50, cols(q, :));
         title(sprintf('U%d n=%d SNR %.1f', u, U(u).nSpikes, U(u).snr), 'FontSize', 8);
         xlabel(''); ylabel('');
     end
-    save_figure(fig, fullfile(outDir, 'step3_unit_footprints.png'), O);
+    save_figure(fig, fullfile(outDir, ['step3_unit_footprints' sfx '.png']), O);
     fig = figure('Visible', 'off', 'Color', 'w', 'Position', [50 50 1300 1000]);
-    for u = 1:nU
-        subplot(nrw, nc, u);
+    for q = 1:nU
+        u = ids(q);
+        subplot(nrw, nc, q);
         isi = diff(U(u).spikes) / FS * 1000; isi = isi(isi < 50);
         cnt = accumarray(min(50, floor(isi(:)) + 1), 1, [50 1]);
-        bar(0.5:1:49.5, cnt, 1, 'FaceColor', cols(u, :), 'EdgeColor', 'none'); hold on;
+        bar(0.5:1:49.5, cnt, 1, 'FaceColor', cols(q, :), 'EdgeColor', 'none'); hold on;
         yl = ylim; plot(P.refrMs * [1 1], yl, 'r--');
         title(sprintf('U%d ISI<%.1fms: %.2f%%', u, P.refrMs, U(u).isiViolPct), 'FontSize', 8);
     end
-    save_figure(fig, fullfile(outDir, 'step3_isi.png'), O);
+    save_figure(fig, fullfile(outDir, ['step3_isi' sfx '.png']), O);
 end
 
 % ---------- Numbers for the report ----------
