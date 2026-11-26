@@ -30,7 +30,7 @@ for h = 1:nR
     Fall = score; pos = [];
     if P.usePosition
         nbS = nb(h, :);
-        tr = P.pre + 1 + (-5:5);                         % samples around the trough
+        tr = max(1,P.pre+1-5):min(L,P.pre+1+5);                         % samples around the trough
         depth = zeros(numel(sel), numel(nbS));
         for k = 1:numel(nbS)
             depth(:, k) = -min(W(:, (k-1)*L + tr), [], 2);
@@ -44,7 +44,7 @@ for h = 1:nR
     end
     nFit = min(size(Fall, 1), P.maxFit);
     F = Fall(randperm(size(Fall, 1), nFit), :);
-    reg = 1e-3 * mean(var(F));
+    reg = max(1e-9, 1e-3 * mean(var(F)));
     best = []; bestBIC = Inf;
     for k = 1:P.maxK
         if nFit < 20 * k, break; end
@@ -56,11 +56,14 @@ for h = 1:nR
                 gm = fitgmdist(F, k, 'CovarianceType', 'full', 'RegularizationValue', reg, ...
                                'Replicates', 3);
             end
-            if gm.BIC < bestBIC, best = gm; bestBIC = gm.BIC; end
+            if gm.Converged && gm.BIC < bestBIC, best = gm; bestBIC = gm.BIC; end
         catch
         end
     end
-    if isempty(best), lab = ones(size(Fall, 1), 1); else, lab = cluster(best, Fall); end
+    if isempty(best)
+        warning('Site %d: no converged GMM; events left unsorted.',h);
+        lab = zeros(size(Fall,1),1);
+    else, lab = cluster(best, Fall); end
     lab = lab(:);
     if ~isempty(best) && best.NumComponents > 1
         spread = zeros(best.NumComponents, 1);

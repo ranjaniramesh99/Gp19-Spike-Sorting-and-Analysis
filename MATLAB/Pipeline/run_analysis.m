@@ -24,23 +24,8 @@ if isempty(here), here = pwd; end
 addpath(here);
 
 %% ======================= SETTINGS (edit these) =======================
-toolsDir = 'C:\Users\YOU\Desktop\Neuro_26_Proj\analysis-tools\NeuroData';   % load_open_ephys_data.m
-
-DS(1).name        = 'Dataset 1';
-DS(1).tag         = 'ds1';
-DS(1).dataDir     = 'C:\Users\YOU\Desktop\Neuro_26_Proj\Dataset1';
-DS(1).chanMapFile = fullfile(DS(1).dataDir, 'chanMap.mat');            % .mat or .m
-DS(1).stimFile    = fullfile(DS(1).dataDir, 'stimulus.m');
-DS(1).eventsFile  = fullfile(DS(1).dataDir, 'all_channels.events');
-DS(1).sortFile    = fullfile(here, 'pipeline_output', 'ds1', 'ds1_sorting_results.mat');   % saved by run_full_pipeline.m
-
-DS(2).name        = 'Dataset 2';
-DS(2).tag         = 'ds2';
-DS(2).dataDir     = 'C:\Users\YOU\Desktop\Neuro_26_Proj\Dataset2';
-DS(2).chanMapFile = fullfile(DS(2).dataDir, 'chanMap.mat');
-DS(2).stimFile    = fullfile(DS(2).dataDir, 'stimulus.m');
-DS(2).eventsFile  = fullfile(DS(2).dataDir, 'all_channels.events');
-DS(2).sortFile    = fullfile(here, 'pipeline_output', 'ds2', 'ds2_sorting_results.mat');
+[DS, toolsDir] = project_paths(here);
+DS = DS(1);
 
 O = ana_defaults();                 % every setting is explained in ana_defaults.m
 O.outDir = fullfile(here, 'analysis_output');
@@ -59,8 +44,16 @@ for d = 1:numel(DS)
     if ~isfield(R, 'P'), R.P = struct(); warning('No P in %s: assuming 300-6000 Hz, order 3, CMR on.', DS(d).sortFile); end
     F = load_and_filter(DS(d).dataDir, DS(d).chanMapFile, R.P);
     if isfield(R, 'nS') && R.nS ~= F.nS
-        warning('Sample count differs from the sorting run (%d vs %d): spikes may not line up.', R.nS, F.nS);
+        error('Sample count differs from sorting run: rerun sorting.');
     end
+    if ~isfield(R,'FS') || ~isfield(R,'t0') || R.FS~=F.FS || abs(R.t0-F.t0)>0.1/F.FS
+        error('Saved sorting clock does not match current recording.');
+    end
+    if ~isfield(R,'siteTable') || ~isequal(R.siteTable.fileChannel(:),F.chans(:))
+        error('Saved channel mapping differs or is missing. Rerun sorting.');
+    end
+    O.mergeUm=R.P.mergeUm; O.mergeMs=R.P.mergeMs; O.refrMs=R.P.refrMs;
+    O.censorMs=max(R.P.deadMs,R.P.mergeMs);
     Dd = struct();
     Dd.name = DS(d).name; Dd.tag = DS(d).tag;
     Dd.units = R.units;
@@ -70,6 +63,14 @@ for d = 1:numel(DS)
     Dd.evAll = [];
     if isfield(R, 't') && isfield(R, 'c'), Dd.evAll = struct('t', R.t(:), 'c', R.c(:)); end
     clear F R
+    O.allowOrderOnlyTTL = true;
+    O.addStimDelay = false;
+    fprintf('Allow order-only TTL alignment: %d\n', ...
+        O.allowOrderOnlyTTL);
+
+    fprintf('Add stimulus delay: %d\n', ...
+        O.addStimDelay);
+
     A{d} = analyze_dataset(Dd, O);
     clear Dd
     result = A{d}; %#ok<NASGU>

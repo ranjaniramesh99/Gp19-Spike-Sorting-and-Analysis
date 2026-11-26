@@ -17,14 +17,14 @@ if ~isempty(units) && isfield(units, 'quality')
 end
 if ~isempty(R)
     h = {'unit', 'label', 'responsive', 'tuned', 'spontHz', 'bfHz', 'magnitudeHz', 'spikesPerTone', ...
-         'latencyMs', 'firstSpikeMs', 'bw50Oct', 'bwSigOct', 'thresholdDb', 'cfHz', 'vsAtBF', ...
+         'latencyMs', 'firstSpikeMs', 'bw50Oct', 'bwSigOct', 'thresholdDb', 'thresholdAttnDb', 'cfHz', 'vsAtBF', ...
          'vsBestSig', 'maxPhaseLockedHz', 'pBF', 'pTuned'};
     rows = cell(numel(R), numel(h));
     for k = 1:numel(R)
         r = R(k);
         rows(k, :) = {r.unit, r.label, double(r.responsive), double(r.tuned), r.spontRate, r.bfHz, ...
                       r.magnitude, r.spikesPerTone, r.latencyMs, r.fslMs, r.bw50Oct, r.bwSigOct, ...
-                      r.thresholdDb, r.cfHz, r.vsAtBF, r.vsBest, r.fMaxLockHz, r.pBF, r.pTuned};
+                      r.thresholdDb, r.thresholdAttnDb, r.cfHz, r.vsAtBF, r.vsBest, r.fMaxLockHz, r.pBF, r.pTuned};
     end
     write_csv(fullfile(outDir, [dsTag '_responses.csv']), h, rows);
 end

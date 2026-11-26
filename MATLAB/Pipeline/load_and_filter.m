@@ -46,20 +46,31 @@ prefix = tok{1};
 fprintf('Loading and filtering %d channels from %s\n', nSites, dataDir);
 for k = 1:nSites
     [x, ts, info] = load_open_ephys_data(fullfile(dataDir, sprintf('%s_CH%d.continuous', prefix, chans(k))));
-    x = x(:)';
+    x = x(:)'; ts = double(ts(:));
+    if numel(ts) ~= numel(x) || isempty(ts) || any(~isfinite(ts))
+        error('CH%d: expected one finite timestamp (seconds) per sample.', chans(k));
+    end
     fs = info.header.sampleRate; if ischar(fs), fs = str2double(fs); end
     if k == 1
         FS = fs; t0 = ts(1); nS = numel(x);
-        [b, a] = butter(P.filtOrder, P.band / (FS / 2), 'bandpass');
+        assert(isfinite(FS) && FS > 0 && P.band(1)>0 && P.band(2)>P.band(1) && P.band(2)<FS/2, 'Invalid sampling rate or filter band');
+        [z, poles, gain] = butter(P.filtOrder, P.band / (FS / 2), 'bandpass');
+        [sos, g] = zp2sos(z, poles, gain);
         X = zeros(nSites, nS, 'single');
         if isfield(CM, 'fs') && ~isempty(CM.fs) && CM.fs ~= FS
             warning('Channel map fs (%g) differs from the file header (%g).', CM.fs, FS);
         end
     end
     if fs ~= FS, error('Sampling rate differs on CH%d.', chans(k)); end
-    if numel(x) < nS, nS = numel(x); X = X(:, 1:nS); end
+    if numel(x) ~= nS || abs(ts(1)-t0) > 0.1/FS
+        error('CH%d: channel length/start time differs; align recordings before sorting.', chans(k));
+    end
+    if any(abs(diff(ts)-1/FS) > 0.1/FS)
+        error('CH%d: timestamp gap or reset; segment the recording before sorting.', chans(k));
+    end
+    if any(~isfinite(x)), error('CH%d contains nonfinite voltage.', chans(k)); end
     if k == exSite, exRaw = x(1:min(nS, round(30 * FS))); end
-    X(k, :) = single(filtfilt(b, a, x(1:nS)));
+    X(k, :) = single(filtfilt(sos, g, x(1:nS)));
     fprintf('  %d/%d (CH%d)\n', k, nSites, chans(k));
 end
 clear x
@@ -71,7 +82,10 @@ if P.useCMR
     end
 end
 sig = zeros(nSites, 1);
-for k = 1:nSites, sig(k) = median(abs(double(X(k, :)))) / 0.6745; end
+for k = 1:nSites
+    v = double(X(k,:)); sig(k) = median(abs(v-median(v))) / 0.67448975;
+end
+if any(~isfinite(sig) | sig <= 0), error('Flat or invalid referenced channel; review channel map.'); end
 exRaw = exRaw(1:min(numel(exRaw), nS));
 D = struct('X', X, 'sig', sig, 'xs', xs, 'ys', ys, 'chans', chans, 'sites', sites, ...
            'FS', FS, 't0', t0, 'nS', nS, 'exSite', exSite, 'exRaw', exRaw, ...

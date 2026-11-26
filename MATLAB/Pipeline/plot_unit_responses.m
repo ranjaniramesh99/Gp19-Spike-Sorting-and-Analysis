@@ -67,11 +67,11 @@ title(sprintf('PSTH (%g-ms bins); latency %.1f ms; window shaded', O.psthBinMs, 
 subplot(2, nc, nc + 1); hold on;
 m = r.tune(1, :); e = r.tuneSem(1, :);
 hE = errorbar(fk, m, e, 'k-'); set(hE, 'LineWidth', 1);
-sg = r.tuneP(1, :) < O.alphaResp & m > r.spontRate;
+sg = r.tuneP(1, :) < O.alphaResp/F.nF & r.tuneNet(1,:) > 0;
 plot(fk(sg), m(sg), 'o', 'MarkerFaceColor', [0.8 0.2 0.1], 'MarkerEdgeColor', 'none');
 plot([fk(1) fk(end)], [r.spontRate r.spontRate], 'b--');
 plot(r.bfHz / 1000, m(r.bfIdx), 'v', 'MarkerSize', 10, 'MarkerFaceColor', [0.1 0.6 0.2], 'MarkerEdgeColor', 'none');
-set(gca, 'XScale', 'log'); xlim([fk(1) fk(end)]);
+set(gca, 'XScale', 'log'); xlim([fk(1)*0.95 fk(end)*1.05]);
 xlabel('Tone frequency (kHz)'); ylabel('driven rate (spikes/s)');
 if multi, lv = [' at ' level_label(F, 1)]; else, lv = ''; end
 title(sprintf('Tuning%s: BF %.2f kHz, BW50 %.2f oct', lv, r.bfHz / 1000, r.bw50Oct));
@@ -79,7 +79,7 @@ title(sprintf('Tuning%s: BF %.2f kHz, BW50 %.2f oct', lv, r.bfHz / 1000, r.bw50O
 % ---------- Frequency-response area (several levels) ----------
 if multi
     subplot(2, nc, 3);
-    A = r.tune - r.spontRate;
+    A = r.tuneNet;
     imagesc(1:F.nF, 1:F.nL, A); colorbar; axis xy;
     set(gca, 'YDir', 'reverse');            % row 1 (loudest) at top
     yl_ = cell(F.nL, 1); for l = 1:F.nL, yl_{l} = level_label(F, l); end
@@ -95,7 +95,7 @@ subplot(2, nc, nc + 2); hold on;
 plot(fk, r.vs, 'k.-');
 plot(fk(r.vsSig), r.vs(r.vsSig), 'o', 'MarkerFaceColor', [0.8 0.2 0.1], 'MarkerEdgeColor', 'none');
 plot([O.vsMaxHz O.vsMaxHz] / 1000, [0 1], 'r:');
-set(gca, 'XScale', 'log'); xlim([fk(1) fk(end)]); ylim([0 1]);
+set(gca, 'XScale', 'log'); xlim([fk(1)*0.95 fk(end)*1.05]); ylim([0 1]);
 xlabel('Tone frequency (kHz)'); ylabel('vector strength');
 title(sprintf('Phase locking: %d significant freq. (Rayleigh p<0.001)', sum(r.vsSig)));
 
@@ -117,7 +117,7 @@ save_figure(fig, fileName, O);
 end
 
 function s = level_label(F, l)
-if ~isnan(F.levDb(l)), s = sprintf('%.0f dB SPL', F.levDb(l)); else, s = sprintf('-%g dB attn', F.levKeys(l)); end
+if ~isnan(F.levDb(l)), s = sprintf('%.0f dB SPL', F.levDb(l)); else, s = sprintf('%g dB attn', F.levKeys(l)); end
 end
 
 function annotation_title(fig, s)

@@ -32,27 +32,12 @@ here = fileparts(mfilename('fullpath'));
 if isempty(here), here = pwd; end
 addpath(here);
 if exist('OCTAVE_VERSION', 'builtin'), pkg load statistics; pkg load signal; end
-warning('off', 'stats:gmdistribution:FailedToConverge');
-warning('off', 'stats:gmdistribution:FailedToConvergeReps');
+
 
 %% ======================= SETTINGS (edit these) =======================
-toolsDir = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\analysis-tools\NeuroData';   % has load_open_ephys_data.m
+[DS, toolsDir] = project_paths(here);
 
-DS(1).name        = 'Set 37';
-DS(1).tag         = 'ds37';
-DS(1).dataDir     = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\Group 19\Set 37\Spike Data';         % *_CH*.continuous etc.
-DS(1).chanMapFile = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\Group 19\Set 37\chanMap.mat';               % .mat or .m
-DS(1).stimFile    = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\Group 19\Set 37\stimuli.m';
-DS(1).eventsFile  = fullfile(DS(1).dataDir, 'all_channels.events');
-
-DS(2).name        = 'Set 38';
-DS(2).tag         = 'ds38';
-DS(2).dataDir     = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\Group 19\Set 38\Spike Data';
-DS(2).chanMapFile = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\Group 19\Set 38\chanMap.mat'; 
-DS(2).stimFile    = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\Group 19\Set 38\stimuli.m';
-DS(2).eventsFile  = fullfile(DS(2).dataDir, 'all_channels.events');
-
-DATASETS_TO_RUN = [1 2];       % e.g. 1 to run only dataset 1 (dataset 2 is then
+DATASETS_TO_RUN = [1];       % e.g. 1 to run only dataset 1 (dataset 2 is then
                                % loaded from its saved results for the comparison)
 
 % ---- Sorting (steps 1-3): every setting is explained in sort_defaults.m ----
@@ -75,8 +60,15 @@ if ~exist('load_open_ephys_data', 'file'), addpath(toolsDir); end
 if ~exist('load_open_ephys_data', 'file')
     error('load_open_ephys_data.m not found: check toolsDir.');
 end
+for d=DATASETS_TO_RUN
+    assert(isfolder(DS(d).dataDir),'Missing data folder: %s',DS(d).dataDir);
+    for f={DS(d).chanMapFile,DS(d).stimFile,DS(d).eventsFile}
+        assert(isfile(f{1}),'Missing input: %s',f{1});
+    end
+end
 if ~exist(O.outDir, 'dir'), mkdir(O.outDir); end
 diary(fullfile(O.outDir, 'pipeline_log.txt'));
+logCleanup = onCleanup(@() diary('off'));
 fprintf('Pipeline started %s\n', datestr(now));
 tAll = tic;
 A = cell(1, numel(DS));

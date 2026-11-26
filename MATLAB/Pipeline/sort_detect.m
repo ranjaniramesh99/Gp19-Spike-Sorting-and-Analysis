@@ -7,7 +7,7 @@ function [t, c, a] = sort_detect(X, sig, P, FS)
 %   'neo'      : nonlinear energy x[n]^2 - x[n-1]x[n+1] (smoothed) crosses
 %                P.neoC * its mean
 % Returns sample times t, site c and trough voltage a of every detection.
-W = round(P.deadMs * FS / 1000);
+W = max(1, round(P.deadMs * FS / 1000));
 nS = size(X, 2); nR = size(X, 1);
 h = 0.54 - 0.46 * cos(2 * pi * (0:4) / 4); h = h / sum(h);    % 5-point Hamming
 T = cell(nR, 1); C = T; A = T;

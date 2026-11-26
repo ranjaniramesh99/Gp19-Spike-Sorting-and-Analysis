@@ -21,7 +21,7 @@ O.censorMs = max(P.deadMs, P.mergeMs); O.refrMs = P.refrMs;
 fprintf('\n--- Step 1: loading and filtering ---\n');
 D = load_and_filter(ds.dataDir, ds.chanMapFile, P);
 S = sort_spikes(D, P);
-N = plot_sorting_figures(D, S, O, fullfile(out, 'steps1-3'), ds.name);
+
 
 % Sorting results, in the same format as spike_sort_steps123.m (plus all
 % events), so run_analysis.m can redo steps 4-8 alone later.
@@ -32,6 +32,7 @@ R.siteTable = struct('site', (1:numel(D.xs))', 'probeIndex', D.sites(:), 'fileCh
                      'x_um', D.xs(:), 'y_um', D.ys(:), 'noiseSigma_uV', D.sig(:));
 save(fullfile(out, [ds.tag '_sorting_results.mat']), '-struct', 'R', '-v7');
 clear R
+N = plot_sorting_figures(D, S, O, fullfile(out, 'steps1-3'), ds.name);
 
 Dd = struct();
 Dd.name = ds.name; Dd.tag = ds.tag;

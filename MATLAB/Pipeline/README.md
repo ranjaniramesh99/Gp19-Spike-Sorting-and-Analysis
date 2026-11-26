@@ -1,3 +1,5 @@
+> **Updated version:** Read UPGRADE_GUIDE.md first. The text below documents the original implementation; its old test results and path instructions do not apply to this revision.
+
 # Spike sorting and analysis pipeline (580.484 project, steps 1–8)
 
 One script, `run_full_pipeline.m`, runs the entire project on both datasets:

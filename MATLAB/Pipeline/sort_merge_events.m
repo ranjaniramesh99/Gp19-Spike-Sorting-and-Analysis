@@ -1,21 +1,23 @@
-function keep = sort_merge_events(t, c, a, xs, ys, P, FS)
-% SORT_MERGE_EVENTS  Step 2: one spike reaches several nearby sites, so each
-% detection is kept only if it is the most negative of all detections
-% within P.mergeMs in time and P.mergeUm in space (spatiotemporal
-% non-maximum suppression). t must be sorted ascending.
-W = round(P.mergeMs * FS / 1000);
-D = hypot(xs(:) - xs(:)', ys(:) - ys(:)') <= P.mergeUm;
-n = numel(t); keep = true(n, 1); lo = 1; hi = 1;
-for i = 1:n
-    while t(lo) <= t(i) - W, lo = lo + 1; end
-    if hi < i, hi = i; end
-    while hi < n && t(hi + 1) < t(i) + W, hi = hi + 1; end
-    ci = c(i); ai = a(i);
-    for j = lo:hi
-        if j ~= i && D(ci, c(j)) && (a(j) < ai || (a(j) == ai && j < i))
-            keep(i) = false; break;
-        end
-    end
-    if mod(i, 500000) == 0, fprintf('  %d / %d\n', i, n); end
+function keep = sort_merge_events(t,c,a,xs,ys,P,FS)
+% Greedy strongest-first nonmaximum suppression. Only retained events suppress.
+t=t(:); c=c(:); a=a(:); n=numel(t); keep=false(n,1);
+if n==0, return; end
+assert(issorted(t),'Events must be sorted in time');
+W=max(1,round(P.mergeMs*FS/1000));
+D=hypot(xs(:)-xs(:)',ys(:)-ys(:)') <= P.mergeUm;
+lo=zeros(n,1); hi=lo; l=1; h=1;
+for i=1:n
+    while t(l)<t(i)-W, l=l+1; end
+    h=max(h,i);
+    while h<n && t(h+1)<=t(i)+W, h=h+1; end
+    lo(i)=l; hi(i)=h;
+end
+[~,order]=sortrows([a,(1:n)'],[1 2]);
+blocked=false(n,1);
+for i=order'
+    if blocked(i), continue; end
+    keep(i)=true;
+    j=(lo(i):hi(i))';
+    blocked(j(D(c(i),c(j))))=true;
 end
 end

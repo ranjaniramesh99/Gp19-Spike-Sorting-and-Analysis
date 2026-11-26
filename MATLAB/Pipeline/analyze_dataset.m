@@ -32,6 +32,7 @@ end
 % ---------- Steps 6-7: responses ----------
 fprintf('\n--- Steps 6-7: stimulus responses ---\n');
 TR = make_trial_table(D.S, D.ev, O);
+TR = restrict_trials(TR,D.t0,D.t0+(size(D.X,2)-1)/D.FS,O);
 [R, F] = stimulus_responses(units, TR, O);
 for k = 1:min(numel(R), O.maxCards)
     if strcmp(R(k).label, 'noise'), continue; end

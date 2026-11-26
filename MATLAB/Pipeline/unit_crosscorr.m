@@ -38,7 +38,7 @@ if haveTR
     partner = zeros(nTr, 1);                 % another repetition of the same stimulus
     for s = unique(stim)'
         idx = find(stim == s);
-        partner(idx) = idx([2:end 1]);
+        if numel(idx)>1, partner(idx) = idx([2:end 1]); end
     end
     relT = cell(numel(units), 1); cnt = cell(numel(units), 1);
     for u = selU
@@ -71,7 +71,7 @@ for ii = 1:numel(selU)
         if ~isnan(dist) && dist <= O.mergeUm
             test = test & abs(lagMs) > O.mergeMs + 1e-9;
         end
-        alphaB = O.ccgAlpha / max(1, sum(test));
+        alphaB = O.ccgAlpha / max(1, 2*sum(test)*numel(selU)*(numel(selU)-1)/2);
         sigHi = test & pHi < alphaB;
         sigLo = test & pLo < alphaB;
         ex = c - lam;
@@ -100,7 +100,7 @@ for ii = 1:numel(selU)
                 cls = 'fast correlation';
             end
         elseif any(sigLo & abs(lagMs) >= O.monoLagMs(1) - 1e-9 & abs(lagMs) <= O.monoLagMs(2) + 1e-9)
-            cand = find(sigLo);
+            cand = find(sigLo & abs(lagMs)>=O.monoLagMs(1)-1e-9 & abs(lagMs)<=O.monoLagMs(2)+1e-9);
             [~, m] = min(ex(cand)); pb = cand(m);
             pkLag = lagMs(pb); pkEx = ex(pb);
             if pkLag > 0
@@ -120,10 +120,10 @@ for ii = 1:numel(selU)
         % ---------- shift predictor and noise correlation ----------
         p.shiftLagMs = []; p.raw = []; p.shift = []; p.broadZ = NaN; p.broadSig = false;
         p.rsc = NaN; p.prsc = NaN;
-        if haveTR
+        if haveTR && any(partner>0)
             sb = O.shiftBinMs / 1000;
             raw = 0; sh = 0;
-            for t = 1:nTr
+            for t = find(partner>0)'
                 [cr, sl] = ccg_counts(relT{i}{t}, relT{j}{t}, sb, maxS);
                 cs = ccg_counts(relT{i}{t}, relT{j}{partner(t)}, sb, maxS);
                 raw = raw + cr; sh = sh + cs;
@@ -132,8 +132,8 @@ for ii = 1:numel(selU)
             w = abs(p.shiftLagMs) <= O.broadWinMs;
             p.broadZ = sum(raw(w) - sh(w)) / sqrt(sum(sh(w)) + 1);
             p.broadSig = p.broadZ > O.broadZ;
-            ci = cnt{i}; cj = cnt{j};
-            if std(ci) > 0 && std(cj) > 0
+            ci = cnt{i}(partner>0); cj = cnt{j}(partner>0);
+            if numel(ci)>2 && std(ci) > 0 && std(cj) > 0
                 cc = corrcoef(ci, cj); p.rsc = cc(1, 2);
                 n = numel(ci);
                 tt = p.rsc * sqrt((n - 2) / max(1e-12, 1 - p.rsc^2));
