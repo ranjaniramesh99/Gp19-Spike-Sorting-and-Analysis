@@ -1,0 +1,25 @@
+# MATLAB pipeline update — Sets 37 and 38
+
+## Start here
+This revision preserves the existing sorting and response architecture. It is a static code review and patch, not a validated run. No MATLAB runtime, Open Ephys reader, or real recordings were supplied. The original README's synthetic pass counts do not establish that this revision passes. MATLAB with Signal Processing and Statistics and Machine Learning toolboxes is recommended; Octave compatibility is not verified.
+
+1. Extract this folder into MATLAB Drive alongside `Neuro_26_Proj`, or edit `root` in `project_paths.m`. Confirm Group 19 / Set 37 and Set 38 folder names, chanMap.mat, stimuli.m, Spike Data, and analysis-tools/NeuroData/load_open_ephys_data.m. The original Windows paths are no longer used.
+2. Set current MATLAB folder to the upgraded Pipeline folder. Run `test_upgrade_regressions` then `test_full_pipeline_synthetic` and `test_analysis_synthetic`. The stricter statistics may change old expectations; investigate failures, do not suppress them.
+3. Set `DATASETS_TO_RUN = 1` in `run_full_pipeline.m` and run it. Inspect logs, trial alignment, and quality figures. Then run dataset 2 with `DATASETS_TO_RUN = 2`. Use a fresh output folder if changing settings; do not compare results with mismatched configurations.
+4. To redo analysis after a successful sorting run, use `run_analysis.m`. Both scripts share `project_paths.m`.
+
+## Changes and rationale
+- `load_and_filter`: validate finite per-sample timestamps in seconds, identical starts/lengths/rates and no gaps. No silent truncation. If your reader returns block timestamps, adapt the reader after verifying format; never fabricate a continuous clock across missing samples. Stable second-order-section filtering; centered MAD noise estimator; reject flat channels. The entire filtered recording still occupies RAM (4 x connected sites x samples bytes, plus temporaries).
+- `sort_detect`: dead-time window cannot round to zero.
+- `sort_merge_events`: strongest-first suppression; only retained events can suppress neighbors. Inclusive time boundary. Still cannot distinguish perfectly overlapping nearby neurons; report this limitation.
+- `sort_cluster_sites`: bounded trough window, positive covariance regularizer, converged GMM only, failed fits remain unsorted rather than a fabricated cluster. Inspect warnings and unsorted counts.
+- `sort_merge_units`: reject undefined template correlations and amplitude ratios.
+- `make_trial_table`: count and interval checks; only auto-accept a unique end-offset match covering the shorter sequence, within 5 ms. Internal missing/extra pulses require manual alignment. `O.ttlOffset` permits a reviewed constant offset, not a correction for internal missing pulses. Confirm TTL line and whether delay is required independently; interval checks cannot prove absolute onset. No automatic TTL-line selection.
+- `restrict_trials` / `analyze_dataset`: exclude trials with incomplete recording coverage; save count in trial metadata. Check overlap with neighboring trials separately.
+- `stimulus_responses`: fixed response window default [10 ms, tone duration + 50 ms]; latency remains descriptive. Net rate uses matched trial baselines. Missing frequency-level combinations remain NaN. BF is descriptive peak of smoothed net response, responsiveness tests selected frequency with Bonferroni over frequencies. Threshold requires corrected significance across levels and frequencies. Uncalibrated thresholdDb is NaN; thresholdAttnDb records the attenuation. CF is best significant frequency at quietest tested responsive level. PSTH ends at shortest tone duration plus post-window to maintain full exposure. Phase-locking implementation retained; check acoustic phase consistency and treat per-frequency Rayleigh tests as exploratory.
+- `unit_crosscorr`: fast test corrects for bins, tails and pairs; inhibitory peak restricted to intended lag range; shift predictor excludes stimuli without repeat trials. Broad excess z and noise correlation p-values remain approximate; common drive and sorting artifacts prevent causal claims.
+- `export_tables`, response plots: add attenuation threshold and use condition-specific net responses for response area/summary; correct significance markers.
+- `pipeline_dataset`: save sorting before plotting so later failures do not destroy sorting work. `run_analysis` validates saved clock and channel mapping and reuses sorting merge/refractory parameters.
+
+## Scientific caveats
+Existing quality cutoffs, 250–6200 Hz runner band, 4.5 sigma detector, 50 um/0.5 ms event merge, and 6 PCs are retained as starting values, not optimized for your recordings. Inspect sensitivity, especially for overlapping spikes, drift and low-amplitude units. A single 1000 Hz SPL calibration does not establish calibration at all frequencies. If no level sweep exists, threshold and CF are not measurable; report BF instead. Use putative single units, not all clusters, for biological conclusions. No innovation bonus is guaranteed. Real-data results and report discussion still need to be generated.

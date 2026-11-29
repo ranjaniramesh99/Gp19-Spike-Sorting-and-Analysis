@@ -49,9 +49,11 @@ O.mergeMs     = 0.5;    % merge window used in step 2 of the sorter
 O.matchTolMs  = 0.5;    % spike-time tolerance when comparing two sortings
 
 % ---------- Steps 6-7: stimulus responses ----------
+O.ttlOffset = [];       % explicit reviewed offset if counts differ; [] auto only if unambiguous
+O.maxTTLErrorMs = 5;
 O.addStimDelay  = false;      % true if the TTL marks trial start and tone starts delay(ms) later
 O.spontMs       = [-100 0];   % spontaneous window relative to tone onset (ms)
-O.windowMode    = 'auto';     % 'auto' = [latency, latency + tone duration]; 'fixed' = below
+O.windowMode    = 'fixed';     % 'auto' = [latency, latency + tone duration]; 'fixed' = below
 O.respStartMs   = 10;         % fixed / fallback response window starts here (ms)
 O.respExtraMs   = 50;         % ... and ends at tone duration + this (ms)
 O.rasterPreMs   = 100;        % raster/PSTH: time before onset (ms)

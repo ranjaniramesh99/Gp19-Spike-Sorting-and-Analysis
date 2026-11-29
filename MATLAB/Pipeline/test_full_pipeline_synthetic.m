@@ -20,7 +20,7 @@ if isempty(here), here = pwd; end
 addpath(here);
 
 %% ---- SETTING: folder that contains load_open_ephys_data.m ----
-toolsDir = 'C:\Users\abkhd\Desktop\Neuro_26_Proj\analysis-tools\NeuroData';
+[~, toolsDir] = project_paths(here);
 if ~exist('load_open_ephys_data', 'file'), addpath(toolsDir); end
 if ~exist('load_open_ephys_data', 'file'), error('load_open_ephys_data.m not found: set toolsDir.'); end
 
@@ -59,6 +59,7 @@ DS(1).chanMapFile = fullfile(DS(1).dataDir, 'chanMap.mat');
 DS(2).chanMapFile = fullfile(DS(2).dataDir, 'chanMap.m');
 
 P = sort_defaults();
+P.kThr = 4.5;
 O = ana_defaults();
 O.outDir = fullfile(root, 'output');
 A1 = pipeline_dataset(DS(1), P, O);

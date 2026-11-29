@@ -22,7 +22,7 @@ subplot(2, 4, [1 5]);
 if ~isempty(Rr)
     M = zeros(numel(Rr), F.nF);
     for k = 1:numel(Rr)
-        v = Rr(k).tune(1, :) - Rr(k).spontRate;
+        v = Rr(k).tuneNet(1,:);
         M(k, :) = v / max(max(v), eps);
     end
     [~, o] = sort([Rr.bfIdx]);

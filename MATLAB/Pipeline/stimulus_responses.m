@@ -54,7 +54,7 @@ F.stimNum = TR.stimNum(:);
 
 spWin = O.spontMs;
 preMs = max(O.rasterPreMs, -spWin(1));
-postMs = O.rasterPostMs;
+postMs = max([O.rasterPostMs,O.respExtraMs,O.maxLatencyMs]);
 top = 1;                                      % loudest level
 topTr = li == top;
 nU = numel(units);
@@ -81,8 +81,8 @@ for u = 1:nU
         w = [O.respStartMs, dur(t) + O.respExtraMs];
         d0(t) = cntIn(t, w(1), w(2)) / (diff(w) / 1000);
     end
-    tune0 = accumarray(fi(topTr), d0(topTr), [nF 1], @mean)';
-    [~, bf0] = max(smooth3(tune0 - spontMean));
+    tune0 = accumarray(fi(topTr), d0(topTr)-spont(topTr), [nF 1], @mean, NaN)';
+    [~, bf0] = max(smooth3(tune0), [], 'omitnan');
 
     % ---------- latency from the PSTH of trials near BF ----------
     selT = find(topTr & abs(fi - bf0) <= 2);
@@ -103,36 +103,36 @@ for u = 1:nU
     end
 
     % ---------- tuning per level x frequency ----------
-    tune = nan(nL, nF); tsem = nan(nL, nF); tp = nan(nL, nF); tn = zeros(nL, nF);
+    net = nan(nL,nF); tune = nan(nL, nF); tsem = nan(nL, nF); tp = nan(nL, nF); tn = zeros(nL, nF);
     for l = 1:nL
         for f = 1:nF
             s = li == l & fi == f;
             if ~any(s), continue; end
             dd = drv(s) - spont(s);
-            tune(l, f) = mean(drv(s));
+            tune(l, f) = mean(drv(s)); net(l,f)=mean(dd);
             tn(l, f) = sum(s);
             tsem(l, f) = std(drv(s)) / sqrt(sum(s));
             tp(l, f) = paired_t_p(dd);
         end
     end
-    resp = tune(top, :) - spontMean;
+    resp = net(top,:);
     sm = smooth3(resp);
-    [~, bfIdx] = max(sm);
+    [~, bfIdx] = max(sm, [], 'omitnan');
     magnitude = resp(bfIdx);
     sBF = topTr & abs(fi - bfIdx) <= 1;          % BF and its two neighbours, pooled
-    pBF = paired_t_p(drv(sBF) - spont(sBF));
+    pBF = tp(top,bfIdx); % test the selected frequency; correct over all tested frequencies
     responsive = magnitude > 0 && pBF < O.alphaResp / nF;
     pTuned = anova_p(drv(topTr), fi(topTr));
-    spikesPerTone = mean(drvCnt(topTr & fi == bfIdx)) - spontMean * mean(wl(topTr & fi == bfIdx));
+    bsel=topTr & fi==bfIdx; spikesPerTone=mean(drvCnt(bsel)-spont(bsel).*wl(bsel));
 
     % ---------- bandwidth ----------
     bw50 = NaN; bwSig = NaN;
-    if max(sm) > 0
+    if max(sm,[],'omitnan') > 0
         above = sm >= 0.5 * max(sm);
         [a1, a2] = contiguous(above, bfIdx);
         bw50 = log2(freqs(a2) / freqs(a1)) + step;
     end
-    sigF = tp(top, :) < O.alphaResp & resp > 0;
+    sigF = tp(top, :) < O.alphaResp/nF & resp > 0;
     if sigF(bfIdx)
         [a1, a2] = contiguous(sigF, bfIdx);
         bwSig = log2(freqs(a2) / freqs(a1)) + step;
@@ -142,12 +142,12 @@ for u = 1:nU
     thresholdDb = NaN; cfHz = NaN; thrKey = NaN;
     if nL > 1
         for l = nL:-1:1                         % quietest to loudest
-            r = tune(l, :) - spontMean;
+            r = net(l,:);
             sg = tp(l, :) < O.alphaResp & r > 0;
-            if any(tp(l, :) < O.alphaResp / nF & r > 0) || any(sg(1:end-1) & sg(2:end))
+            if any(tp(l,:) < O.alphaResp/(nF*nL) & r>0)
                 thrKey = levKeys(l);
-                if ~isnan(levDb(l)), thresholdDb = levDb(l); else, thresholdDb = -levKeys(l); end
-                [~, ci] = max(smooth3(r));
+                if ~isnan(levDb(l)), thresholdDb = levDb(l); end
+                r(~(tp(l,:) < O.alphaResp/(nF*nL) & r>0))=-Inf; [~,ci]=max(r);
                 cfHz = freqs(ci);
                 break;
             end
@@ -174,7 +174,7 @@ for u = 1:nU
     if any(vsSig), vsBest = max(vs(vsSig)); fMaxLock = max(freqs(vsSig)); end
 
     % ---------- PSTHs ----------
-    edges = -preMs:O.psthBinMs:(F.durMed + postMs);
+    edges = -preMs:O.psthBinMs:(min(dur) + postMs);
     tc = edges(1:end-1) + O.psthBinMs / 2;
     psthAll = psth_rate(rel(topTr), edges);
     psthBF = psth_rate(rel(topTr & abs(fi - bfIdx) <= 1), edges);
@@ -187,7 +187,7 @@ for u = 1:nU
     r.spontRate = spontMean; r.spontSd = spontSd;
     r.latencyMs = latency; r.fslMs = fsl;
     r.win = [winStart, F.durMed + winEndExtra];
-    r.tune = tune; r.tuneSem = tsem; r.tuneP = tp; r.tuneN = tn;
+    r.tuneNet=net; r.thresholdAttnDb=thrKey; r.tune = tune; r.tuneSem = tsem; r.tuneP = tp; r.tuneN = tn;
     r.bfIdx = bfIdx; r.bfHz = freqs(bfIdx);
     r.magnitude = magnitude; r.spikesPerTone = spikesPerTone;
     r.pBF = pBF; r.responsive = responsive;
@@ -210,7 +210,10 @@ end
 function y = smooth3(x)
 x = x(:)';
 if numel(x) < 3, y = x; return; end
-y = conv([x(1) x x(end)], [0.25 0.5 0.25], 'valid');
+valid=isfinite(x); z=x; z(~valid)=0;
+w=[0.25 0.5 0.25];
+y=conv([z(1) z z(end)],w,'valid')./conv(double([valid(1) valid valid(end)]),w,'valid');
+y(~valid)=NaN;
 end
 
 function [a1, a2] = contiguous(mask, k)
@@ -224,7 +227,7 @@ d = d(:); n = numel(d);
 if n < 2, p = NaN; return; end
 s = std(d);
 if s == 0
-    if mean(d) > 0, p = 0; else, p = 1; end
+    if mean(d) ~= 0, p = 0; else, p = 1; end
     return;
 end
 t = mean(d) / (s / sqrt(n));

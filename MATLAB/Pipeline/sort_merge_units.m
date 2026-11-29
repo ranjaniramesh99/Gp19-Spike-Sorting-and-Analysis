@@ -29,7 +29,7 @@ for i = 1:n
         ch = (ptp{i} > 0.2 * max(ptp{i})) | (ptp{j} > 0.2 * max(ptp{j}));
         r = corrcoef(reshape(T{i}(ch, :), [], 1), reshape(T{j}(ch, :), [], 1)); r = r(1, 2);
         ratio = max(ptp{i}) / max(ptp{j});
-        if r < P.unitMergeCorr || ratio < 0.7 || ratio > 1/0.7, continue; end
+        if ~isfinite(r) || ~isfinite(ratio) || r < P.unitMergeCorr || ratio < 0.7 || ratio > 1/0.7, continue; end
         vComb = isi_viol(dedupe([clusters(i).spikes(:); clusters(j).spikes(:)], Wd), P, FS);
         if vComb > max(isi_viol(clusters(i).spikes, P, FS), isi_viol(clusters(j).spikes, P, FS)) + P.mergeViolTol
             continue;
