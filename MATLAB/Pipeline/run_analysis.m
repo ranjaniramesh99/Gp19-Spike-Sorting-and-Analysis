@@ -1,8 +1,4 @@
 %% run_analysis.m
-% Redo ONLY steps 4, 6-7 and 8 (and the comparison) from saved sorting
-% results, e.g. after changing quality criteria. For the entire process use
-% run_full_pipeline.m. Run test_analysis_synthetic.m once first.
-%
 % INPUT for each dataset: the .mat file your sorter saved, containing
 %   units  struct array, one element per sorted unit, with either
 %          .spikes         sample numbers into the filtered data, or
@@ -10,7 +6,7 @@
 %   P      filter settings used for sorting (P.band, P.filtOrder, P.useCMR)
 %   t, c   (optional) all detected events from step 2: sample number and
 %          home site. With them, isolation distance also counts unsorted
-%          events as neighbours. In spike_sort_steps123.m, change the save
+%          events as neighbors. In spike_sort_steps123.m, change the save
 %          line to:  save(outFile, 'units', 'P', 'siteTable', 'TR', 'FS', 't0', 'nS', 't', 'c', '-v7.3');
 %
 % OUTPUT in O.outDir: one folder per dataset with figures (step4_*, step7_*,
@@ -23,18 +19,11 @@ here = fileparts(mfilename('fullpath'));
 if isempty(here), here = pwd; end
 addpath(here);
 
-%% ======================= SETTINGS (edit these) =======================
 [DS, toolsDir] = project_paths(here);
-DS = DS(1);
+DS = DS([1 2]);
 
-O = ana_defaults();                 % every setting is explained in ana_defaults.m
+O = ana_defaults();            
 O.outDir = fullfile(here, 'analysis_output');
-% Examples of settings you may want to change:
-% O.addStimDelay = true;            % if the trial table printout says the TTL marks trial start
-% O.minSNR = 5;                     % stricter single-unit criteria
-% O.includeLabels = {'single', 'multi'};   % include multi-units in the cross-correlograms
-
-%% ======================= RUN =======================
 addpath(toolsDir);
 if ~exist(O.outDir, 'dir'), mkdir(O.outDir); end
 A = cell(1, numel(DS));
@@ -77,7 +66,6 @@ for d = 1:numel(DS)
     save(fullfile(O.outDir, [DS(d).tag '_analysis_results.mat']), 'result', '-v7');
 end
 
-%% ======================= COMPARE DATASETS =======================
 if numel(A) == 2
     T = compare_datasets({A{1}.R, A{2}.R}, {A{1}.units, A{2}.units}, {A{1}.P, A{2}.P}, ...
                          {DS.name}, O, fullfile(O.outDir, 'dataset_comparison.png'), {'single'});
